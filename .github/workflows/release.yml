@@ -1,0 +1,72 @@
+name: release
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # Only commits whose message starts with "re-" create a release
+    if: startsWith(github.event.head_commit.message, 're-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version from the commit message
+        id: ver
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          VERSION=$(printf '%s' "$MSG" | head -n1 | sed -n 's/^re-\([0-9][0-9.]*[0-9]\).*/\1/p')
+          if [ -z "$VERSION" ]; then
+            echo "Commit message must start with re-<version>, for example re-0.1.1"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Check that mod.json has the same version
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          MOD_VERSION=$(python3 -c "import json; print(json.load(open('mod.json'))['version'])")
+          if [ "$MOD_VERSION" != "$VERSION" ]; then
+            echo "mod.json has version $MOD_VERSION, but the commit says $VERSION"
+            exit 1
+          fi
+
+      - name: Skip if the release already exists
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: re-${{ steps.ver.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "Release $TAG already exists, skipping."
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Package the mod
+        if: steps.exists.outputs.found == 'false'
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          mkdir -p dist/MusicPlayer
+          cp mod.json main.lua silent.wav README.md dist/MusicPlayer/
+          (cd dist && zip -r "../MusicPlayer-${VERSION}.zip" MusicPlayer)
+          sha256sum "MusicPlayer-${VERSION}.zip" > "MusicPlayer-${VERSION}.zip.sha256"
+
+      - name: Create the release
+        if: steps.exists.outputs.found == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: re-${{ steps.ver.outputs.version }}
+          name: Music Player ${{ steps.ver.outputs.version }}
+          files: |
+            MusicPlayer-*.zip
+            MusicPlayer-*.zip.sha256
+          generate_release_notes: true
