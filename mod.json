@@ -18,6 +18,41 @@
       "min": 0,
       "max": 100,
       "step": 5
+    },
+    {
+      "key": "panelKey",
+      "label": "Open / close panel",
+      "description": "Hotkey for the player panel. Changes apply after restarting the game.",
+      "type": "key",
+      "default": "F7"
+    },
+    {
+      "key": "playKey",
+      "label": "Play / stop",
+      "description": "Hotkey to start or stop playback. Changes apply after restarting the game.",
+      "type": "key",
+      "default": "F8"
+    },
+    {
+      "key": "nextKey",
+      "label": "Next track",
+      "description": "Hotkey to skip to the next track. Changes apply after restarting the game.",
+      "type": "key",
+      "default": "F9"
+    },
+    {
+      "key": "volumeDownKey",
+      "label": "Volume down",
+      "description": "Hotkey to lower the music volume by 5. Changes apply after restarting the game.",
+      "type": "key",
+      "default": "F10"
+    },
+    {
+      "key": "volumeUpKey",
+      "label": "Volume up",
+      "description": "Hotkey to raise the music volume by 5. Changes apply after restarting the game.",
+      "type": "key",
+      "default": "F11"
     }
   ]
 }

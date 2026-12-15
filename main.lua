@@ -2,7 +2,7 @@ local MUSIC_DIR = Mod.dir .. "music/"
 local SILENT_FILE = "silent.wav"
 local MUTE_PREFIXES = { "/game/bacchus/audio/bgm/", "/game/bacchus/audio/me/" }
 local AUDIO_EXT = { mp3 = true, ogg = true, wav = true, flac = true }
-local PANEL_ROWS = 14
+local PANEL_ROWS = 30
 local VOLUME_KEY = "volume"
 local VOLUME_DEFAULT = 80
 
@@ -16,7 +16,9 @@ local state = {
     warned = {}, -- targets already reported as failed to mute
     seen = {}, -- game music sounds found in the loaded list
     panel = nil,
+    queue = nil, -- right panel with loaded tracks
     started = false, -- autoplay happened once
+    paused = false, -- true while current track is paused
 }
 
 local function stripExt(path)
@@ -46,7 +48,7 @@ local function scanTracks()
         local name = string.gsub(line, "%s+$", "")
         local ext = string.lower(string.match(name, "%.([^%.]+)$") or "")
         if AUDIO_EXT[ext] then
-            out[#out + 1] = { name = name, path = MUSIC_DIR .. name }
+            out[#out + 1] = { name = stripExt(name), path = MUSIC_DIR .. name }
         end
     end
     p:close()
@@ -125,6 +127,7 @@ end
 local function stopMusic()
     if state.handle then PndmAudio.stop(state.handle) end
     state.handle = nil
+    state.paused = false
 end
 
 local function nextIndex(i)
@@ -165,9 +168,41 @@ local function playIndex(i, attempts)
     return true
 end
 
+local function hasNativeFn(name)
+    return type(PndmAudio) == "table" and type(PndmAudio[name]) == "function"
+end
+
+local function pauseMusic()
+    if not state.handle or state.paused then return end
+    if hasNativeFn("pause") then
+        local ok, err = pcall(PndmAudio.pause, state.handle)
+        if not ok then
+            Mod.log.warn("pause failed: %s", tostring(err))
+            return
+        end
+    else
+        stopMusic()
+    end
+    state.paused = true
+end
+
+local function resumeMusic()
+    if not state.paused then return end
+    if state.handle and hasNativeFn("resume") then
+        local ok, err = pcall(PndmAudio.resume, state.handle)
+        if not ok then
+            Mod.log.warn("resume failed: %s", tostring(err))
+            return
+        end
+        state.paused = false
+    else
+        playIndex(state.index > 0 and state.index or 1)
+    end
+end
+
 -- Runs every 0.5 
 local function tickAdvance()
-    if not state.ready or not state.handle then return end
+    if not state.ready or not state.handle or state.paused then return end
     local okP, playing = pcall(PndmAudio.isPlaying, state.handle)
     if okP and not playing then
         state.handle = nil
@@ -188,17 +223,24 @@ local function rescan()
 end
 
 local function togglePlay()
-    if state.handle then
-        stopMusic()
+    if state.paused then
+        resumeMusic()
+    elseif state.handle then
+        pauseMusic()
     else
         playIndex(state.index > 0 and state.index or 1)
     end
-    buildPanel(true)
+    refreshPanel()
+end
+
+local function stopPlayback()
+    stopMusic()
+    refreshPanel()
 end
 
 local function nextTrack()
     playIndex(nextIndex(state.index))
-    buildPanel(true)
+    refreshPanel()
 end
 
 local function queueRows()
@@ -209,7 +251,7 @@ local function queueRows()
             break
         end
         local current = (i == state.index)
-        local mark = current and (state.handle and "  >  " or "  ||  ") or "      "
+        local mark = current and ((state.handle and not state.paused) and "  >  " or "  ||  ") or "      "
         rows[#rows + 1] = mark .. i .. ".  " .. t.name
     end
     return rows
@@ -217,50 +259,92 @@ end
 
 buildPanel = function(visible)
     local wasVisible = state.panel and state.panel:isVisible()
-    if state.panel then
-        state.panel:destroy()
-        state.panel = nil
-    end
-    local p = Mod.ui.panel{ title = "Music Player", x = 40, y = 40, width = 640, height = 600, hidden = true }
+    if state.panel then state.panel:destroy(); state.panel = nil end
+    if state.queue then state.queue:destroy(); state.queue = nil end
 
-    -- now playing
+    -- left columm
+    local p = Mod.ui.panel{ title = "Music Player", x=40,y=40,width=460,height=600, hidden = true }
+
     local current = state.index > 0 and state.tracks[state.index] or nil
-    if state.handle and current then
+    if state.paused and current then
+        p:text("Paused:  " .. current.name)
+    elseif state.handle and current then
         p:text("Now playing:  " .. current.name)
     elseif current then
         p:text("Stopped.  Last track:  " .. current.name)
     else
         p:text("Nothing playing yet.")
     end
-    p:text(#state.tracks .. " track(s) in the music folder.   Press F7 to hide this panel.")
+    p:text(#state.tracks .. " track(s) loaded.   Press F7 to hide this panel.")
 
-    -- volume (also changes the mod setting, so it is kept after restart)
     p:slider("Music volume", 0, 100, getVolume(), function(v)
         applyVolume(v)
         Mod.config.set(VOLUME_KEY, v)
     end, 5)
 
-    -- queue
-    p:text("Queue")
-    for _, row in ipairs(queueRows()) do p:text(row) end
-
-    -- controls
-    p:button(state.handle and "Stop" or "Play", togglePlay)
+    local playing = state.handle or state.paused
+    local playLabel = "Play"
+    if state.paused then playLabel = "Resume" elseif state.handle then playLabel = "Pause" end
+    p:button(playLabel, togglePlay)
+    if playing then p:button("Stop", stopPlayback) end
     p:button("Next track", nextTrack)
     p:button("Rescan folder", rescan)
 
-    state.panel = p
-    if visible or wasVisible then p:show() end
+    -- left columm
+    local q = Mod.ui.panel{ title="Queue", x= 520, y= 40, width = 520, height = 600, hidden = true }
+    q:text(#state.tracks .. " track(s) in the queue")
+    for _, row in ipairs(queueRows()) do q:text(row) end
+    state.panel =p
+    state.queue = q
+    if visible or wasVisible then p:show(); q:show() end
+
 end
 
-Mod.keys.bind("F7", function()
+-- Hotkeys are read from the mod's "key" settings. A key changed in the Mods menu applies after a game restart.
+local function bindKey(settingKey, fn)
+    local ok, h, err = pcall(Mod.keys.bind, settingKey, fn)
+    if not ok then
+        Mod.log.warn("hotkey %s not bound: %s", settingKey, tostring(h))
+    elseif not h then
+        Mod.log.warn("hotkey %s not bound: %s", settingKey, tostring(err))
+    end
+end
+
+local function togglePanel()
     if not state.ready then
         Mod.ui.toast("Music Player is not running", 4)
         return
     end
     if not state.panel then buildPanel(false) end
-    if state.panel:isVisible() then state.panel:hide() else state.panel:show() end
+    if state.panel:isVisible() then 
+        state.panel:hide()
+        if state.queue then state.queue:hide() end
+    else 
+        state.panel:show() 
+        if panel.queue then state.queue:show() end
+    end
+end
+
+local function changeVolume(delta)
+    if not state.ready then return end
+    local v = math.max(0, math.min(100, getVolume() + delta))
+    applyVolume(v)
+    Mod.config.set(VOLUME_KEY, v)
+    Mod.ui.toast("Music volume: " .. v, 2)
+    refreshPanel()
+end
+
+bindKey("panelKey", togglePanel)
+bindKey("playKey", function()
+    if not state.ready then return end
+    togglePlay()
 end)
+bindKey("nextKey", function()
+    if not state.ready then return end
+    nextTrack()
+end)
+bindKey("volumeDownKey", function() changeVolume(-5) end)
+bindKey("volumeUpKey", function() changeVolume(5) end)
 
 -- Start only when init succeeded 
 -- If not, the game's music is left alone
@@ -268,6 +352,15 @@ local okInit, reason = init()
 if okInit then
     state.ready = true
     Mod.log("started: %d track(s) in music/, volume %d", #state.tracks, getVolume())
+    -- which playback functions the loader offers (pause/resume are used only if present)
+    local fns = {}
+    if type(PndmAudio) == "table" then
+        for k, v in pairs(PndmAudio) do
+            if type(v) == "function" then fns[#fns + 1] = k end
+        end
+        table.sort(fns)
+    end
+    Mod.log("PndmAudio functions: %s", table.concat(fns, ", "))
     Mod.onConfigChanged(function(key, value)
         if key == VOLUME_KEY and type(value) == "number" then applyVolume(value) end
     end)
