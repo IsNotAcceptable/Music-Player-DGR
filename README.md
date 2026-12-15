@@ -1,9 +1,14 @@
-# Music Player for Drunken Goddess Reflux
- 
+<img width="1657" height="949" alt="image" src="https://github.com/user-attachments/assets/671cd182-f6f0-4154-9d74-6cc843994c58" />
+
+<h1 align="center">Music Player for DGR</h1>
+
 Music Player replaces the game's background music with your own tracks. Put mp3, ogg, wav or flac files into the mod's folder and they play instead of the game's music.
  
 Character voices and action sound effects are not changed.
- 
+
+## Media
+<img width="1280" height="719" alt="image" src="https://github.com/user-attachments/assets/ce2f6535-cd46-4af0-b80c-42d55b39df27" />
+
 ## Requirements
  
 - Steam version of Drunken Goddess Reflux, version 1.0.1
