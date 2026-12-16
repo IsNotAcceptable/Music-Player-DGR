@@ -17,7 +17,7 @@ Character voices and action sound effects are not changed.
 ## Installation
  
 1. Download zip file `MusicPlayer` from the Releases section.
-2. Extract the archive into the `Mods/` folder next to the game folder. You should get `Mods/MusicPlayer/` containing `mod.json`, `main.lua` and `silent.wav`.
+2. Extract the archive into the `Mods/` folder next to the game folder. You should get `Mods/MusicPlayer/` containing `mod.json`, `main.lua`, `i18n.lua`, `silent.wav` and `lang/` folder.
 3. Create the `Mods/MusicPlayer/music/` folder and put your tracks there.
 4. Start the game. The mod appears in the Mods menu on the title screen.
  
@@ -29,7 +29,9 @@ S:\steamapps\common\PUKEY_GODDESS_SHOT_TRICK\Mods\MusicPlayer\music\
  
 ## Usage
  
-- **Tracks.** The mod plays the files in `music/` in filename order. After the last track, the first one plays again.
+- **Panel.** Press F7. Two columns: left — what plays now, volume, Play/Pause/Resume, Stop, Next track, Rescan folder; right — the queue.
+- **Hotkeys.** F8 play/pause, F9 next, F10/F11 volume. Changeable in Mods menu, apply after restart.
+- **Language.** Follows the game's language. Russian and English included.
 - **Panel.** Press F7 to open or close the panel. It shows:
   - the current track and the queue;
   - a Play / Stop button;

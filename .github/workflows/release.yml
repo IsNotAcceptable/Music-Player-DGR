@@ -56,7 +56,8 @@ jobs:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           mkdir -p dist/MusicPlayer
-          cp mod.json main.lua silent.wav README.md dist/MusicPlayer/
+          cp mod.json main.lua i18n.lua silent.wav README.md dist/MusicPlayer/
+          cp -r lang dist/MusicPlayer
           (cd dist && zip -r "../MusicPlayer-${VERSION}.zip" MusicPlayer)
           sha256sum "MusicPlayer-${VERSION}.zip" > "MusicPlayer-${VERSION}.zip.sha256"
 

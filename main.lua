@@ -5,6 +5,7 @@ local AUDIO_EXT = { mp3 = true, ogg = true, wav = true, flac = true }
 local PANEL_ROWS = 30
 local VOLUME_KEY = "volume"
 local VOLUME_DEFAULT = 80
+local i18n = Mod.require("i18n")
 
 local state = {
     ready = false, -- init status
@@ -20,6 +21,15 @@ local state = {
     started = false, -- autoplay happened once
     paused = false, -- true while current track is paused
 }
+
+-- cuts long name
+local function clip(s, max)
+    local len = utf8.len(s)
+    if len and len > max then
+        return string.sub(s, 1, utf8.offset(s, max +1) -1) .. "..."
+    end
+    return s
+end
 
 local function stripExt(path)
     return (string.gsub(path, "%.[^%./]+$", ""))
@@ -113,7 +123,7 @@ local buildPanel  -- playback calls it to refresh the panel
 
 -- Rebuilds the panel if it is open, so the status and the queue show the track that is playing now.
 local function refreshPanel()
-    if state.panel and state.panel:isVisible() then buildPanel(true) end
+    if state.panel and state.panel:isVisible() then rebuildPending = true end
 end
 
 local function loadTrack(i)
@@ -163,7 +173,7 @@ local function playIndex(i, attempts)
         local pid = loadTrack(nxt)
         if pid then state.preloaded = { index = nxt, id = pid } end
     end
-    Mod.ui.toast("Now playing: " .. state.tracks[i].name, 4)
+    Mod.ui.toast(i18n.t("toast.now_playing", { state.tracks[i].name }), 4)
     refreshPanel()
     return true
 end
@@ -218,8 +228,8 @@ local function rescan()
     end
     state.tracks = tracks
     if state.index > #tracks then state.index = 0 end
-    Mod.ui.toast("Found " .. #tracks .. " track(s)", 3)
-    buildPanel(true)
+    Mod.ui.toast(i18n.t("toast.found", { #tracks }), 3)
+    rebuildPending = true
 end
 
 local function togglePlay()
@@ -247,12 +257,12 @@ local function queueRows()
     local rows = {}
     for i, t in ipairs(state.tracks) do
         if i > PANEL_ROWS then
-            rows[#rows + 1] = "      ... and " .. (#state.tracks - PANEL_ROWS) .. " more"
+            rows[#rows + 1] = i18n.t("queue.more", { #state.tracks - PANEL_ROWS })
             break
         end
         local current = (i == state.index)
         local mark = current and ((state.handle and not state.paused) and "  >  " or "  ||  ") or "      "
-        rows[#rows + 1] = mark .. i .. ".  " .. t.name
+        rows[#rows + 1] = mark .. i .. ".  " .. clip(t.name, 34)
     end
     return rows
 end
@@ -263,37 +273,38 @@ buildPanel = function(visible)
     if state.queue then state.queue:destroy(); state.queue = nil end
 
     -- left columm
-    local p = Mod.ui.panel{ title = "Music Player", x=40,y=40,width=460,height=600, hidden = true }
-
+    local p = Mod.ui.panel{ title = i18n.t("panel.title"), x = 40, y = 40, width = 460, height = 600, hidden = true }
+ 
     local current = state.index > 0 and state.tracks[state.index] or nil
     if state.paused and current then
-        p:text("Paused:  " .. current.name)
+        p:text(i18n.t("status.paused", { clip(current.name, 30) }))
     elseif state.handle and current then
-        p:text("Now playing:  " .. current.name)
+        p:text(i18n.t("status.now_playing", { clip(current.name, 30) }))
     elseif current then
-        p:text("Stopped.  Last track:  " .. current.name)
+        p:text(i18n.t("status.stopped", { clip(current.name, 30) }))
     else
-        p:text("Nothing playing yet.")
+        p:text(i18n.t("status.nothing"))
     end
-    p:text(#state.tracks .. " track(s) loaded.   Press F7 to hide this panel.")
-
-    p:slider("Music volume", 0, 100, getVolume(), function(v)
+    p:text(i18n.t("status.loaded", { #state.tracks }))
+ 
+    p:slider(i18n.t("slider.volume"), 0, 100, getVolume(), function(v)
         applyVolume(v)
         Mod.config.set(VOLUME_KEY, v)
     end, 5)
-
+ 
     local playing = state.handle or state.paused
-    local playLabel = "Play"
-    if state.paused then playLabel = "Resume" elseif state.handle then playLabel = "Pause" end
+    local playLabel = i18n.t("btn.play")
+    if state.paused then playLabel = i18n.t("btn.resume") elseif state.handle then playLabel = i18n.t("btn.pause") end
     p:button(playLabel, togglePlay)
-    if playing then p:button("Stop", stopPlayback) end
-    p:button("Next track", nextTrack)
-    p:button("Rescan folder", rescan)
-
-    -- left columm
-    local q = Mod.ui.panel{ title="Queue", x= 520, y= 40, width = 520, height = 600, hidden = true }
-    q:text(#state.tracks .. " track(s) in the queue")
+    if playing then p:button(i18n.t("btn.stop"), stopPlayback) end
+    p:button(i18n.t("btn.next"), nextTrack)
+    p:button(i18n.t("btn.rescan"), rescan)
+ 
+    -- right column
+    local q = Mod.ui.panel{ title = i18n.t("queue.title"), x = 520, y = 40, width = 520, height = 600, hidden = true }
+    q:text(i18n.t("queue.count", { #state.tracks }))
     for _, row in ipairs(queueRows()) do q:text(row) end
+
     state.panel =p
     state.queue = q
     if visible or wasVisible then p:show(); q:show() end
@@ -312,16 +323,16 @@ end
 
 local function togglePanel()
     if not state.ready then
-        Mod.ui.toast("Music Player is not running", 4)
+        Mod.ui.toast(i18n.t("toast.not_running"), 4)
         return
     end
     if not state.panel then buildPanel(false) end
-    if state.panel:isVisible() then 
+    if state.panel:isVisible() then
         state.panel:hide()
         if state.queue then state.queue:hide() end
-    else 
-        state.panel:show() 
-        if panel.queue then state.queue:show() end
+    else
+        state.panel:show()
+        if state.queue then state.queue:show() end
     end
 end
 
@@ -330,7 +341,7 @@ local function changeVolume(delta)
     local v = math.max(0, math.min(100, getVolume() + delta))
     applyVolume(v)
     Mod.config.set(VOLUME_KEY, v)
-    Mod.ui.toast("Music volume: " .. v, 2)
+    Mod.ui.toast(i18n.t("toast.volume", { v }), 2)
     refreshPanel()
 end
 
@@ -361,11 +372,18 @@ if okInit then
         table.sort(fns)
     end
     Mod.log("PndmAudio functions: %s", table.concat(fns, ", "))
+    i18n.onChange(function() rebuildPending = true end)
     Mod.onConfigChanged(function(key, value)
         if key == VOLUME_KEY and type(value) == "number" then applyVolume(value) end
     end)
     Mod.timer.every(1000, function() muteGameMusic() end)
     Mod.timer.every(500, function() tickAdvance() end)
+    Mod.timer.every(100, function()
+        if rebuildPending then
+            rebuildPending = false
+            buildPanel(true)
+        end
+    end)
     Mod.onTitleScreen(function()
         if not state.started then
             state.started = true

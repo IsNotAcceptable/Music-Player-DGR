@@ -1,0 +1,22 @@
+{
+  "panel.title": "Music Player",
+  "queue.title": "Очередь",
+  "queue.count": "В очереди: {1}",
+  "queue.more": "... ещё {1}",
+  "status.paused": "Пауза: {1}",
+  "status.now_playing": "Сейчас играет: {1}",
+  "status.stopped": "Остановлено. Последний трек: {1}",
+  "status.nothing": "Ничего не играет.",
+  "status.loaded": "Треков: {1}.",
+  "slider.volume": "Громкость",
+  "btn.play": "Играть",
+  "btn.pause": "Пауза",
+  "btn.resume": "Продолжить",
+  "btn.stop": "Стоп",
+  "btn.next": "Следующий трек",
+  "btn.rescan": "Обновить",
+  "toast.now_playing": "Играет: {1}",
+  "toast.found": "Tреков: {1}",
+  "toast.volume": "Громкость: {1}",
+  "toast.not_running": "Плеер не запущен"
+}

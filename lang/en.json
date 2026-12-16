@@ -1,0 +1,22 @@
+{
+  "panel.title": "Music Player",
+  "queue.title": "Queue",
+  "queue.count": "{1} track(s) in the queue",
+  "queue.more": "... and {1} more",
+  "status.paused": "Paused: {1}",
+  "status.now_playing": "Now playing: {1}",
+  "status.stopped": "Stopped. Last track: {1}",
+  "status.nothing": "Nothing playing yet.",
+  "status.loaded": "{1} track(s) loaded.",
+  "slider.volume": "Volume",
+  "btn.play": "Play",
+  "btn.pause": "Pause",
+  "btn.resume": "Resume",
+  "btn.stop": "Stop",
+  "btn.next": "Next track",
+  "btn.rescan": "Rescan folder",
+  "toast.now_playing": "Now playing: {1}",
+  "toast.found": "Found {1} track(s)",
+  "toast.volume": "Volume: {1}",
+  "toast.not_running": "Music Player is not running"
+}

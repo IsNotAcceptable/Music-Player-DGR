@@ -6,6 +6,9 @@
   "api": "^1.0",
   "game": "1.0.1",
   "author": "IsNotAcceptable",
+  "license": "MIT",
+  "homepage": "https://www.nexusmods.com/drunkengoddessreflux/mods/63",
+  "issues": "https://github.com/IsNotAcceptable/Music-Player-DGR/issues",
   "description": "Plays your own audio files from the music folder instead of the game's background music and jingles. Voice lines and sound effects are not changed. Put mp3, ogg, wav or flac files into Mods/MusicPlayer/music/. Toggle the panel with F7.",
   "lua": "main.lua",
   "settings": [
