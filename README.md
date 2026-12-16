@@ -29,7 +29,7 @@ S:\steamapps\common\PUKEY_GODDESS_SHOT_TRICK\Mods\MusicPlayer\music\
  
 ## Usage
  
-- **Panel.** Press F7. Two columns: left — what plays now, volume, Play/Pause/Resume, Stop, Next track, Rescan folder; right — the queue.
+- **Tracks.** The mod plays the files in `music/` in filename order. After the last track, the first one plays again.
 - **Hotkeys.** F8 play/pause, F9 next, F10/F11 volume. Changeable in Mods menu, apply after restart.
 - **Language.** Follows the game's language. Russian and English included.
 - **Panel.** Press F7 to open or close the panel. It shows:
