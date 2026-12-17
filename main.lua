@@ -1,3 +1,5 @@
+local i18n = Mod.require("i18n")
+
 local MUSIC_DIR = Mod.dir .. "music/"
 local SILENT_FILE = "silent.wav"
 local MUTE_PREFIXES = { "/game/bacchus/audio/bgm/", "/game/bacchus/audio/me/" }
@@ -5,7 +7,7 @@ local AUDIO_EXT = { mp3 = true, ogg = true, wav = true, flac = true }
 local PANEL_ROWS = 30
 local VOLUME_KEY = "volume"
 local VOLUME_DEFAULT = 80
-local i18n = Mod.require("i18n")
+local MAX_PRELOAD_SECONDS = 600
 
 local state = {
     ready = false, -- init status
@@ -119,11 +121,22 @@ local function muteGameMusic()
     end
 end
 
-local buildPanel  -- playback calls it to refresh the panel
+local buildPanel, buildLeft, buildQueue -- defined below
 
--- Rebuilds the panel if it is open, so the status and the queue show the track that is playing now.
-local function refreshPanel()
-    if state.panel and state.panel:isVisible() then rebuildPending = true end
+-- Rebuilding from inside a button click confuses the loader's second panel, so the rebuild
+-- is requested here and done by a timer a moment later (see the timers at the bottom).
+-- "left" is the controls column, "queue" the track list; a volume change only needs "left".
+local rebuild = { left = false, queue = false, show = false }
+local function refreshPanel(scope)
+    if not (state.panel and state.panel:isVisible()) then return end
+    rebuild.left = true
+    if scope ~= "left" then rebuild.queue = true end
+end
+
+local function durationOf(id)
+    local ok, d = pcall(PndmAudio.duration, id)
+    if ok and type(d) == "number" then return d end
+    return 0
 end
 
 local function loadTrack(i)
@@ -168,7 +181,7 @@ local function playIndex(i, attempts)
     state.index = i
 
     -- decode the next track now, so the switch does not wait for the file
-    if #state.tracks > 1 then
+    if #state.tracks > 1 and durationOf(id) <= MAX_PRELOAD_SECONDS then
         local nxt = nextIndex(i)
         local pid = loadTrack(nxt)
         if pid then state.preloaded = { index = nxt, id = pid } end
@@ -229,7 +242,7 @@ local function rescan()
     state.tracks = tracks
     if state.index > #tracks then state.index = 0 end
     Mod.ui.toast(i18n.t("toast.found", { #tracks }), 3)
-    rebuildPending = true
+    rebuild.left, rebuild.queue, rebuild.show = true, true, true
 end
 
 local function togglePlay()
@@ -267,12 +280,10 @@ local function queueRows()
     return rows
 end
 
-buildPanel = function(visible)
-    local wasVisible = state.panel and state.panel:isVisible()
+buildLeft = function(visible)
+    local was = state.panel and state.panel:isVisible()
     if state.panel then state.panel:destroy(); state.panel = nil end
-    if state.queue then state.queue:destroy(); state.queue = nil end
-
-    -- left columm
+ 
     local p = Mod.ui.panel{ title = i18n.t("panel.title"), x = 40, y = 40, width = 460, height = 600, hidden = true }
  
     local current = state.index > 0 and state.tracks[state.index] or nil
@@ -300,15 +311,25 @@ buildPanel = function(visible)
     p:button(i18n.t("btn.next"), nextTrack)
     p:button(i18n.t("btn.rescan"), rescan)
  
-    -- right column
+    state.panel = p
+    if visible or was then p:show() end
+end
+ 
+buildQueue = function(visible)
+    local was = state.queue and state.queue:isVisible()
+    if state.queue then state.queue:destroy(); state.queue = nil end
+ 
     local q = Mod.ui.panel{ title = i18n.t("queue.title"), x = 520, y = 40, width = 520, height = 600, hidden = true }
     q:text(i18n.t("queue.count", { #state.tracks }))
     for _, row in ipairs(queueRows()) do q:text(row) end
-
-    state.panel =p
+ 
     state.queue = q
-    if visible or wasVisible then p:show(); q:show() end
-
+    if visible or was then q:show() end
+end
+ 
+buildPanel = function(visible)
+    buildLeft(visible)
+    buildQueue(visible)
 end
 
 -- Hotkeys are read from the mod's "key" settings. A key changed in the Mods menu applies after a game restart.
@@ -342,7 +363,7 @@ local function changeVolume(delta)
     applyVolume(v)
     Mod.config.set(VOLUME_KEY, v)
     Mod.ui.toast(i18n.t("toast.volume", { v }), 2)
-    refreshPanel()
+    refreshPanel("left")
 end
 
 bindKey("panelKey", togglePanel)
@@ -372,16 +393,23 @@ if okInit then
         table.sort(fns)
     end
     Mod.log("PndmAudio functions: %s", table.concat(fns, ", "))
-    i18n.onChange(function() rebuildPending = true end)
+    i18n.onChange(function() rebuild.left, rebuild.queue = true, true end)
     Mod.onConfigChanged(function(key, value)
         if key == VOLUME_KEY and type(value) == "number" then applyVolume(value) end
     end)
-    Mod.timer.every(1000, function() muteGameMusic() end)
+    -- new game sounds appear while the game runs: check every second at first, then every 5 seconds
+    local muteTicks = 0
+    Mod.timer.every(1000, function()
+        muteTicks = muteTicks + 1
+        if muteTicks <= 60 or muteTicks % 5 == 0 then muteGameMusic() end
+    end)
     Mod.timer.every(500, function() tickAdvance() end)
     Mod.timer.every(100, function()
-        if rebuildPending then
-            rebuildPending = false
-            buildPanel(true)
+        if rebuild.left or rebuild.queue then
+            local l, q, show = rebuild.left, rebuild.queue, rebuild.show
+            rebuild.left, rebuild.queue, rebuild.show = false, false, false
+            if l or not state.panel then buildLeft(show) end
+            if q or not state.queue then buildQueue(show) end
         end
     end)
     Mod.onTitleScreen(function()
