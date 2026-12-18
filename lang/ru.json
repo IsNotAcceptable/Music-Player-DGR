@@ -8,6 +8,7 @@
   "status.stopped": "Остановлено. Последний трек: {1}",
   "status.nothing": "Ничего не играет.",
   "status.loaded": "Треков: {1}.",
+  "status.time": "{1} / {2}",
   "slider.volume": "Громкость",
   "btn.play": "Играть",
   "btn.pause": "Пауза",

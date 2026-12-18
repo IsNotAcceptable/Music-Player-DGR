@@ -8,6 +8,7 @@
   "status.stopped": "Stopped. Last track: {1}",
   "status.nothing": "Nothing playing yet.",
   "status.loaded": "{1} track(s) loaded.",
+  "status.time": "{1} / {2}",
   "slider.volume": "Volume",
   "btn.play": "Play",
   "btn.pause": "Pause",
