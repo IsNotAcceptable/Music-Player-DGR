@@ -2,7 +2,7 @@
   "format": 1,
   "id": "MusicPlayer",
   "name": "Music Player",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "api": "^1.0",
   "game": "1.0.2",
   "author": "IsNotAcceptable",
