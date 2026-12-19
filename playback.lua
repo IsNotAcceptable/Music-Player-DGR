@@ -42,7 +42,7 @@ return function(C, T)
 
         -- decode the next track now so the switch does not wait for the file.
         -- Not for long tracks, not in shuffle mode (the next track is not known in advance).
-        if #state.tracks > 1 and not C.setting("shuffle", false) and state.dur <= C.MAX_PRELOAD_SECONDS then
+        if #state.tracks > 1 and not C.shuffleOn() and state.dur <= C.MAX_PRELOAD_SECONDS then
             local nxt = T.nextIndex(i)
             local pid = T.load(nxt)
             if pid then state.preloaded = { index = nxt, id = pid } end
@@ -105,7 +105,7 @@ return function(C, T)
         local okP, playing = pcall(PndmAudio.isPlaying, state.handle)
         if okP and not playing then
             state.handle = nil
-            local mode = C.setting("repeat", "all")
+            local mode = C.repeatMode()
             if mode == "one" then
                 playIndex(state.index)
             elseif mode == "off" and state.index >= #state.tracks then

@@ -51,6 +51,7 @@ return function(C, P, T)
         p:button(playLabel, P.togglePlay)
         if playing then p:button(i18n.t("btn.stop"), P.stopPlayback) end
         p:button(i18n.t("btn.next"), P.nextTrack)
+
         p:button(i18n.t("btn.rescan"), T.rescan)
 
         state.panel = p
@@ -62,6 +63,20 @@ return function(C, P, T)
         if state.queue then state.queue:destroy(); state.queue = nil end
 
         local q = Mod.ui.panel{ title = i18n.t("queue.title"), x = 520, y = 40, width = 520, height = 600, hidden = true }
+        -- repeat and shuffle: at the top of the queue column, the state is kept in C (see core.lua)
+        local repeatMode = C.repeatMode()
+        q:button(i18n.t("btn.repeat", { i18n.t("repeat." .. repeatMode) }), function()
+            local nextMode = (repeatMode == "all") and "one" or ((repeatMode == "one") and "off" or "all")
+            C.state.repeatMode = nextMode
+            C.saveSetting("repeat", nextMode)
+            C.refreshPanel("queue")
+        end)
+        local shuffleOn = C.shuffleOn()
+        q:button(i18n.t("btn.shuffle", { i18n.t(shuffleOn and "onoff.on" or "onoff.off") }), function()
+            C.state.shuffle = not shuffleOn
+            C.saveSetting("shuffle", C.state.shuffle)
+            C.refreshPanel("queue")
+        end)
         q:text(i18n.t("queue.count", { #state.tracks }))
         for _, row in ipairs(queueRows()) do q:text(row) end
 

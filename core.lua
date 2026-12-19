@@ -6,7 +6,7 @@ return function()
     C.SILENT_FILE = "silent.wav"
     C.MUTE_PREFIXES = { "/game/bacchus/audio/bgm/", "/game/bacchus/audio/me/" }
     C.AUDIO_EXT = { mp3 = true, ogg = true, wav = true, flac = true }
-    C.PANEL_ROWS = 30
+    C.PANEL_ROWS = 26
     C.VOLUME_KEY = "volume"
     C.VOLUME_DEFAULT = 80
     C.MAX_PRELOAD_SECONDS = 600
@@ -59,6 +59,24 @@ return function()
         if ok and v ~= nil then return v end
         return default
     end
+
+    -- Repeat and shuffle live in state
+    -- even if reading the setting back does not return it
+    function C.repeatMode()
+        if C.state.repeatMode == nil then C.state.repeatMode = C.setting("repeat", "all") end
+        return C.state.repeatMode
+    end
+
+    function C.shuffleOn()
+        if C.state.shuffle == nil then C.state.shuffle = C.setting("shuffle", false) == true end
+        return C.state.shuffle
+    end
+
+    -- Writes a mod setting and logs the result, so a failed save shows up in the log.
+    function C.saveSetting(key, value)
+        local ok, a, b = pcall(Mod.config.set, key, value)
+        Mod.log("setting %s = %s (ok=%s, result=%s, err=%s)", key, tostring(value), tostring(ok), tostring(a), tostring(b))
+    end    
 
     function C.getVolume()
         local v = C.setting(C.VOLUME_KEY, C.VOLUME_DEFAULT)

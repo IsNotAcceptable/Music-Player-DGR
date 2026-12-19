@@ -42,7 +42,7 @@ return function(C)
     -- Next track: random (never the same one) with shuffle on, otherwise the next in order.
     function T.nextIndex(i)
         local n = #state.tracks
-        if C.setting("shuffle", false) and n > 1 then
+        if C.shuffleOn() and n > 1 then
             local r = math.random(1, n - 1)
             if r >= i then r = r + 1 end
             return r
